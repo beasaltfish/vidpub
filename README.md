@@ -75,8 +75,9 @@ bun run scripts/review-hold.check.ts         # review keeps the window, draft cl
 ## Security
 
 - Profiles and screenshots live under `~/.vidpub/`, never in the repo.
-- Credentials (Google / R2 / Meta) come from environment variables or
-  `~/.vidpub/credentials.json` (mode 0600). The repo only ships `.env.example` key names.
+- Credentials (Google / R2 / Meta) come from real environment variables, `<cwd>/.env`,
+  `~/.vidpub/.env`, or `~/.vidpub/credentials.json` (mode 0600) — in that order. The repo
+  only ships `.env.example` key names; `.env` itself is gitignored.
 - One profile can only be used by one process: a second run fails with a clear lock error.
 
 ## Layout

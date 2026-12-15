@@ -44,6 +44,24 @@ describe("credentials store", () => {
     delete process.env.R2_PUBLIC_BASE_URL;
   });
 
+  test("reads .env from ~/.vidpub as a fallback", () => {
+    fs.mkdirSync(process.env.VIDPUB_HOME!, { recursive: true });
+    fs.writeFileSync(
+      path.join(process.env.VIDPUB_HOME!, ".env"),
+      "# comment\nexport R2_BUCKET=from-dotenv\nR2_PUBLIC_BASE_URL=\"https://cdn.example.com\"\n",
+      "utf8",
+    );
+    expect(r2Credentials().bucket).toBe("from-dotenv");
+    expect(r2Credentials().publicBaseUrl).toBe("https://cdn.example.com");
+  });
+
+  test("real environment variables beat .env", () => {
+    process.env.R2_BUCKET = "from-env";
+    expect(r2Credentials().bucket).toBe("from-env");
+    delete process.env.R2_BUCKET;
+    expect(r2Credentials().bucket).toBe("from-dotenv");
+  });
+
   test("a corrupt credentials file does not throw", () => {
     fs.writeFileSync(credentialsPath(), "{not json", "utf8");
     expect(() => googleCredentials()).not.toThrow();

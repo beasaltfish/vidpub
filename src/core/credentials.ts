@@ -60,6 +60,48 @@ export function credentialsPath(): string {
   return path.join(vidpubRoot(), "credentials.json");
 }
 
+/** Minimal dotenv parser: KEY=VALUE, # comments, optional quotes/`export`. */
+export function parseDotenv(content: string): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!match) continue;
+    const key = match[1]!;
+    let value = match[2]!.trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"') && value.length > 1) ||
+      (value.startsWith("'") && value.endsWith("'") && value.length > 1)
+    ) {
+      value = value.slice(1, -1);
+    }
+    values[key] = value;
+  }
+  return values;
+}
+
+/**
+ * `.env` files vidpub reads, lowest priority first:
+ * ~/.vidpub/.env, then <cwd>/.env. Real environment variables always win.
+ */
+function dotenvValues(): Record<string, string> {
+  const files = [path.join(vidpubRoot(), ".env"), path.join(process.cwd(), ".env")];
+  const merged: Record<string, string> = {};
+  for (const file of files) {
+    try {
+      if (!fs.existsSync(file)) continue;
+      for (const [key, value] of Object.entries(parseDotenv(fs.readFileSync(file, "utf8")))) {
+        // An empty assignment in a higher-priority file must not shadow a real value.
+        if (value.trim()) merged[key] = value;
+      }
+    } catch {
+      // Unreadable .env is not fatal; keep the others.
+    }
+  }
+  return merged;
+}
+
 export function readCredentials(): CredentialStore {
   const file = credentialsPath();
   let store: CredentialStore = {};
@@ -71,15 +113,15 @@ export function readCredentials(): CredentialStore {
       store = {};
     }
   }
-  return applyEnv(store);
+  return applyEnv(store, dotenvValues());
 }
 
-function applyEnv(store: CredentialStore): CredentialStore {
+function applyEnv(store: CredentialStore, dotenv: Record<string, string> = {}): CredentialStore {
   const merged: CredentialStore = { ...store };
   for (const [section, mapping] of Object.entries(ENV_MAP)) {
     const target = { ...((merged[section] as Record<string, string> | undefined) ?? {}) };
     for (const [key, envName] of Object.entries(mapping)) {
-      const value = process.env[envName]?.trim();
+      const value = process.env[envName]?.trim() || dotenv[envName]?.trim();
       if (value) target[key] = value;
     }
     merged[section] = target;

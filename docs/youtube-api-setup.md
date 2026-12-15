@@ -23,7 +23,15 @@ export GOOGLE_CLIENT_ID="....apps.googleusercontent.com"
 export GOOGLE_CLIENT_SECRET="...."
 ```
 
-Or persist them (file is created 0600, gitignored):
+Or put them in `.env` in the directory you run `vidpub` from (gitignored), or in
+`~/.vidpub/.env` so they work from any directory:
+
+```bash
+GOOGLE_CLIENT_ID="....apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET="...."
+```
+
+Or persist them as JSON (file is created 0600, gitignored):
 
 ```bash
 mkdir -p ~/.vidpub && cat > ~/.vidpub/credentials.json <<'JSON'

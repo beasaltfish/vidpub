@@ -46,10 +46,10 @@ export function privacyForMode(mode: PublishMode): "public" | "private" {
 function requireClient(): { clientId: string; clientSecret: string } {
   const { clientId, clientSecret } = googleCredentials();
   if (!clientId || !clientSecret) {
+    const missing = [!clientId && "GOOGLE_CLIENT_ID", !clientSecret && "GOOGLE_CLIENT_SECRET"].filter(Boolean);
     throw new Error(
-      "缺少 Google OAuth 凭据：在 Google Cloud 启用 YouTube Data API v3 并创建 OAuth Desktop 客户端，" +
-        "然后设置 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET（或写入 ~/.vidpub/credentials.json）。" +
-        "步骤见 docs/youtube-api-setup.md。",
+      `缺少 ${missing.join(" 和 ")}。在 Google Cloud 启用 YouTube Data API v3 并创建 OAuth Desktop 客户端，` +
+        "然后把凭据放进环境变量、<cwd>/.env、~/.vidpub/.env 或 ~/.vidpub/credentials.json。步骤见 docs/youtube-api-setup.md。",
     );
   }
   return { clientId, clientSecret };
