@@ -42,6 +42,9 @@ This starts a loopback listener on `127.0.0.1`, opens your default browser, and 
 the refresh token in `~/.vidpub/credentials.json`. Pick the channel you want to publish
 to on the Google consent screen.
 
+On a headless machine, set `VIDPUB_NO_BROWSER=1` to print the authorisation URL instead
+of opening a browser (the same machine must still be able to reach `127.0.0.1`).
+
 ```bash
 vidpub status youtube      # {"ok":true,"data":{"authed":true,...}}
 ```

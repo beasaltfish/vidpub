@@ -160,7 +160,7 @@ vidpub publish -p xhs --video ./demo.mp4 --title "标题" \
 
 - 运行时：Bun（`bun run src/cli.ts ...`），浏览器：Patchright + 本地 Google Chrome（缺失时回退自带 Chromium 并告警）。
 - 同一 `<platform>/<account>` 不能并发：第二个进程返回 `Profile ... is in use by process <pid>`。等前一个结束或删除 `~/.vidpub/profiles/.../.vidpub.lock`。
-- 环境变量：`VIDPUB_HOME`（默认 `~/.vidpub`，测试用）、`VIDPUB_DEBUG=1`（stderr 输出 debug 日志）、`VIDPUB_NO_HOLD=1`（review/open 输出 JSON 后直接关浏览器退出，给 MCP / CI 用；人在现场不要设）。
+- 环境变量：`VIDPUB_HOME`（默认 `~/.vidpub`，测试用）、`VIDPUB_DEBUG=1`（stderr 输出 debug 日志）、`VIDPUB_NO_BROWSER=1`（YouTube OAuth 不自动开浏览器，只打印授权 URL）、`VIDPUB_NO_HOLD=1`（review/open 输出 JSON 后直接关浏览器退出，给 MCP / CI 用；人在现场不要设）。
 - 绝不尝试绕过验证码/扫码；遇到即交回人类。
 
 ## MCP 配置示例

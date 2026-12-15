@@ -99,6 +99,10 @@ export async function accessToken(): Promise<string> {
 /* ------------------------------------------------------------------ */
 
 function openInBrowser(url: string): void {
+  if (process.env.VIDPUB_NO_BROWSER === "1") {
+    logger.warn("VIDPUB_NO_BROWSER=1：请手动打开下面的授权 URL", { authUrl: url });
+    return;
+  }
   const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
   const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
   try {
