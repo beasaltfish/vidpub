@@ -1,0 +1,16 @@
+{
+  "video": "./assets/demo.mp4",
+  "mode": "draft",
+  "defaults": {
+    "title": "vidpub 全链路自测",
+    "description": "mock 平台，不会真的上传。",
+    "tags": ["vidpub", "mock"],
+    "cover": "./assets/demo-cover.png"
+  },
+  "targets": {
+    "mock": {
+      "account": "default",
+      "title": "vidpub mock 自测"
+    }
+  }
+}

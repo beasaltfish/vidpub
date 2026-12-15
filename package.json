@@ -1,0 +1,29 @@
+{
+  "name": "vidpub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent-native multi-platform video publishing CLI / MCP server",
+  "bin": {
+    "vidpub": "./src/cli.ts"
+  },
+  "scripts": {
+    "cli": "bun run src/cli.ts",
+    "mcp": "bun run src/mcp.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "check": "tsc --noEmit && bun test",
+    "smoke:browser": "VIDPUB_BROWSER_SMOKE=1 bun test tests/browser-smoke.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "commander": "^15.1.0",
+    "patchright": "^1.66.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

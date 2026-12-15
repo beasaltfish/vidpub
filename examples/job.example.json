@@ -1,0 +1,17 @@
+{
+  "video": "/abs/path/to/video.mp4",
+  "mode": "draft",
+  "defaults": {
+    "title": "默认标题",
+    "description": "默认正文简介",
+    "tags": ["AI", "开源"],
+    "cover": "/abs/path/to/cover.jpg"
+  },
+  "targets": {
+    "xhs": {
+      "account": "default",
+      "title": "小红书专属标题",
+      "tags": ["小红书", "独立开发"]
+    }
+  }
+}
