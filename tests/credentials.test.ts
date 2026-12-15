@@ -10,7 +10,28 @@ import {
 } from "../src/core/credentials.ts";
 
 beforeAll(() => {
-  process.env.VIDPUB_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "vidpub-creds-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "vidpub-creds-"));
+  process.env.VIDPUB_HOME = home;
+  // Bun auto-loads the repo .env and injects real credentials into process.env;
+  // clear them so these assertions only see the fixtures below.
+  for (const key of [
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "GOOGLE_REFRESH_TOKEN",
+    "R2_ACCOUNT_ID",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "R2_BUCKET",
+    "R2_PUBLIC_BASE_URL",
+    "META_APP_ID",
+    "META_APP_SECRET",
+    "META_ACCESS_TOKEN",
+    "IG_USER_ID",
+  ]) {
+    delete process.env[key];
+  }
+  // Keep the developer's real repo .env out of these assertions.
+  process.chdir(home);
 });
 
 describe("credentials store", () => {

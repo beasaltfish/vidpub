@@ -357,13 +357,6 @@ async function executeJob(job: PublishJob): Promise<PublishResult> {
 
     logger.info("Publishing", { platform: job.platform, account: job.account, mode: job.mode });
     const result = await adapter.publish(ctx, payload);
-    if (result.status === "draft_saved") {
-      logger.warn(
-        `草稿只存在 vidpub 的浏览器 Profile 里（平台把草稿存为浏览器本地数据），不是账号云端。` +
-          `查看/发布请运行：vidpub open ${job.platform} --account ${job.account}`,
-        { platform: job.platform, account: job.account },
-      );
-    }
     keepOpen = job.mode === "review" && !job.headless && result.status === "ready_for_review";
     if (keepOpen) {
       logger.info("Browser left open for manual review", {

@@ -232,6 +232,11 @@ async function finishAsDraft(page: Page, ctx: Ctx): Promise<Omit<PublishResult, 
     await page.waitForTimeout(500);
   }
   if (!saved) logger.warn("未检测到草稿保存成功提示，请到草稿箱确认", { account: ctx.account });
+  logger.warn(
+    `小红书的草稿只存在 vidpub 的浏览器 Profile 里（平台把草稿存为浏览器本地数据），不是账号云端。` +
+      `查看/发布请运行：vidpub open xhs --account ${ctx.account}`,
+    { account: ctx.account },
+  );
   return { platform: "xhs", account: ctx.account, status: "draft_saved" };
 }
 

@@ -3,7 +3,6 @@ import http from "node:http";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { Readable } from "node:stream";
 import type { AddressInfo } from "node:net";
 import { AuthRequiredError, type AdapterContext, type PlatformAdapter } from "./base.ts";
 import { googleCredentials, writeCredentials } from "../core/credentials.ts";
@@ -337,28 +336,80 @@ async function initiateUpload(token: string, payload: NormalizedPayload): Promis
   return location;
 }
 
-async function putVideo(uploadUrl: string, videoPath: string): Promise<{ id: string }> {
-  const size = fs.statSync(videoPath).size;
-  const stream = Readable.toWeb(fs.createReadStream(videoPath)) as unknown as ReadableStream<Uint8Array>;
+const CHUNK_SIZE = 8 * 1024 * 1024;
 
-  const response = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: {
-      "content-length": String(size),
-      "content-type": "video/*",
-    },
-    body: stream,
-    // Required by undici for streamed request bodies.
-    duplex: "half",
-  } as RequestInit);
-
-  const body = await response.text();
-  if (!response.ok) {
-    throw explainGoogleError(response.status, body, "上传视频失败");
+async function putChunk(
+  uploadUrl: string,
+  chunk: Uint8Array,
+  offset: number,
+  total: number,
+  attempt = 0,
+): Promise<Response> {
+  try {
+    return await fetch(uploadUrl, {
+      method: "PUT",
+      headers: {
+        "content-length": String(chunk.byteLength),
+        "content-range": `bytes ${offset}-${offset + chunk.byteLength - 1}/${total}`,
+      },
+      body: chunk as unknown as BodyInit,
+      signal: AbortSignal.timeout(180_000),
+    });
+  } catch (error) {
+    if (attempt >= 2) throw error;
+    logger.warn("上传分片失败，重试", {
+      offset,
+      attempt: attempt + 1,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1_000 * (attempt + 1)));
+    return putChunk(uploadUrl, chunk, offset, total, attempt + 1);
   }
-  const json = JSON.parse(body) as { id?: string };
-  if (!json.id) throw new Error(`上传完成但响应里没有 video id：${body.slice(0, 300)}`);
-  return { id: json.id };
+}
+
+/**
+ * Resumable upload, sent as bounded chunks. Streaming the whole file in one
+ * request looked fine locally but hung against Google's endpoint, so we do the
+ * officially supported chunk loop instead: 308 = keep going, 200/201 = done.
+ */
+export async function putVideo(
+  uploadUrl: string,
+  videoPath: string,
+  options: { chunkSize?: number } = {},
+): Promise<{ id: string }> {
+  const chunkSize = options.chunkSize ?? CHUNK_SIZE;
+  const total = fs.statSync(videoPath).size;
+  if (total === 0) throw new Error(`视频文件为空：${videoPath}`);
+
+  const handle = fs.openSync(videoPath, "r");
+  try {
+    let offset = 0;
+    while (offset < total) {
+      const size = Math.min(chunkSize, total - offset);
+      const buffer = Buffer.allocUnsafe(size);
+      fs.readSync(handle, buffer, 0, size, offset);
+
+      const response = await putChunk(uploadUrl, buffer, offset, total);
+
+      if (response.status === 308) {
+        // Resume from what the server actually stored.
+        const range = response.headers.get("range");
+        const received = range ? Number(range.split("-").at(-1)) + 1 : offset + size;
+        offset = Number.isFinite(received) && received > offset ? received : offset + size;
+        await response.body?.cancel();
+        continue;
+      }
+
+      const body = await response.text();
+      if (!response.ok) throw explainGoogleError(response.status, body, "上传视频失败");
+      const json = JSON.parse(body) as { id?: string };
+      if (!json.id) throw new Error(`上传完成但响应里没有 video id：${body.slice(0, 300)}`);
+      return { id: json.id };
+    }
+    throw new Error("所有分片都发送完了，但 YouTube 没有返回 video id");
+  } finally {
+    fs.closeSync(handle);
+  }
 }
 
 async function setThumbnail(token: string, videoId: string, coverPath: string): Promise<void> {
