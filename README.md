@@ -1,68 +1,90 @@
 # vidpub
 
-面向 AI Agent 的多平台视频发布 CLI / MCP 工具：**一条命令把视频填进小红书、微信视频号等平台后台，默认只存草稿，不替你按发布。**
+Agent-native multi-platform video publishing CLI / MCP server. One command fills a
+video, title, caption, tags and cover into a platform's creator console — and by
+default it only saves a draft instead of hitting publish for you.
 
-- CLI 优先，MCP 只是薄层转发；核心逻辑全在 `src/core/` 与 `src/adapters/`
-- stdout 只输出一个合法 JSON，日志全走 stderr —— 给 Agent 和流水线用的 I/O 契约
-- Patchright + 本地真实 Chrome + 持久化 Profile，按 `platform/account` 隔离登录态
-- 不破解验证码、不绕过扫码：遇到风控就截图 + 返回 `needs_auth` / `needs_captcha`，交回给人
+- CLI first, MCP is a thin forwarder; all logic lives in `src/core/` and `src/adapters/`
+- stdout is exactly one JSON object, every log goes to stderr — built for agents and pipelines
+- Patchright + local Chrome + persistent profile, isolated per `platform/account`
+- No captcha solving, no QR bypass: hit a wall and it screenshots the page, then returns
+  `needs_auth` / `needs_captcha` for a human to handle
 
-## 快速开始
+## Quick start
 
 ```bash
 bun install
-bun run src/cli.ts --help          # 或 bun link 之后直接用 vidpub
+bun run src/cli.ts --help                 # or `bun link` once, then use `vidpub`
 
-# 1. 登录（弹窗扫码，profile 存在 ~/.vidpub/profiles/<platform>/<account>）
+# 1. Log in (opens a visible window; profile lives in ~/.vidpub/profiles/<platform>/<account>)
 vidpub auth xhs
 
-# 2. 看登录态
+# 2. Check the stored session
 vidpub status xhs
 
-# 3. 存草稿（默认模式；小红书草稿存在浏览器本地，用 open 查看）
-vidpub publish -p xhs --video ./demo.mp4 --title "标题" --desc "正文" --tags "AI,开源" --mode draft
-vidpub open xhs                    # 打开同一 Profile，发布笔记 ▾ → 草稿箱
+# 3. Save a draft (default mode)
+vidpub publish -p xhs --video ./demo.mp4 --title "Title" --desc "Body" --tags "AI,oss" --mode draft
+vidpub open xhs                           # same profile → 发布笔记 ▾ → 草稿箱
 
-# 4. 多平台清单
+# 4. Multi-platform manifest
 vidpub publish --manifest examples/job.mock.json
 ```
 
-`--mode review` 会把表单填好、停在发布按钮前，窗口保持打开等你确认；`--mode publish` 才真发布。
+`--mode review` fills the form and stops before the publish button, leaving the window
+open for a human. `--mode publish` actually publishes.
 
-完整调用规范（含 JSON 契约、status 处理策略、manifest 字段）见 **[SKILL.md](./SKILL.md)**。
+Full I/O contract, status handling and manifest schema: **[SKILL.md](./SKILL.md)**.
 
-## 平台状态
+## Platforms
 
-| 平台 | 登录 | draft | review / publish | 说明 |
+| Platform | Auth | draft | review / publish | Notes |
 | --- | --- | --- | --- | --- |
-| `mock` | 本地标记 | ✅ | ✅ | 不联网，跑全链路自测 |
-| `xhs` 小红书 | ✅ 实测 | ✅ 实测 | 未实测 | 草稿存浏览器本地；标题 20 字截断 |
-| `wechat` 视频号 | ✅ 未登录路径实测 | 待校准 | 待校准 | 登录后需用 `scripts/inspect-elements.ts` 校准选择器 |
-| `youtube` | 浏览器版已接（待登录校准） | 不支持（无草稿） | 浏览器版已接（待校准） | 量级大建议改 Data API v3，见 `docs/phase4-evaluation.md` |
-| `instagram` | 浏览器版已接（待登录校准） | 不支持（无草稿） | 浏览器版已接（待校准） | 建议改 Instagram API（Instagram 登录，无需 FB 主页） |
+| `mock` | local marker | ✅ | ✅ | Offline, drives the end-to-end tests |
+| `xhs` 小红书 | ✅ verified | ✅ verified | review verified, publish untested | Drafts are browser-local; title capped at 20 chars |
+| `wechat` 视频号 | logged-out path verified | needs calibration | needs calibration | Browser adapter; selectors need a login to confirm |
+| `youtube` | OAuth (needs your GCP client) | = private upload | implemented, untested | Data API v3, no browser. See `docs/youtube-api-setup.md` |
+| `youtube-browser` | Studio login | not supported | experimental | Fallback via YouTube Studio UI |
+| `instagram` | browser login | not supported | experimental | Web uploader; API path planned |
 
-## 开发
+Modes are not cosmetic: `draft` never touches the publish button, `review` hands the
+last click to a human, `publish` is the only fully automatic path.
+
+### YouTube specifics
+
+YouTube has no drafts, so the API adapter maps modes onto visibility:
+
+- `draft` → uploads as **private**, returns `draft_saved` with a Studio edit URL
+- `review` → uploads as **private**, returns `ready_for_review` with the Studio URL
+- `publish` → uploads as **public**, returns `https://youtu.be/<id>`
+
+Quota is 1600 units per upload against a default 10,000/day (≈6 uploads/day). An
+unverified OAuth app can only upload private videos; see `docs/youtube-api-setup.md`.
+
+## Development
 
 ```bash
-bun test                     # 11 个用例：mock 全链路 + JSON 契约（真实浏览器冒烟默认跳过）
-VIDPUB_BROWSER_SMOKE=1 bun test   # 真实 Chrome + 持久 Profile 冒烟
+bun test                              # 20 tests: mock chain, JSON contract, credentials, metadata
+VIDPUB_BROWSER_SMOKE=1 bun test       # adds a real Chrome + persistent profile smoke test
 ./node_modules/.bin/tsc --noEmit
-bun run scripts/inspect-elements.ts wechat        # 页面改版后 dump DOM 校准选择器
-bun run scripts/xhs-verify-draft.ts                # 回读最新小红书草稿内容
+
+bun run scripts/inspect-elements.ts wechat   # dump buttons/inputs after a UI change
+bun run scripts/xhs-verify-draft.ts          # read back the latest 小红书 draft
+bun run scripts/review-hold.check.ts         # review keeps the window, draft closes it
 ```
 
-## 安全
+## Security
 
-- 浏览器 Profile、截图都在 `~/.vidpub/`，不在仓库里。
-- 凭据（R2 / Meta / Google）只从环境变量或 `~/.vidpub/credentials.json`（0600）读取，永不进仓库。
-- 同一 `<platform>/<account>` 有并发锁，第二个进程会明确报错而不是抢 Profile。
+- Profiles and screenshots live under `~/.vidpub/`, never in the repo.
+- Credentials (Google / R2 / Meta) come from environment variables or
+  `~/.vidpub/credentials.json` (mode 0600). The repo only ships `.env.example` key names.
+- One profile can only be used by one process: a second run fails with a clear lock error.
 
-## 目录
+## Layout
 
 ```
-src/cli.ts          CLI 入口（auth / status / open / publish）
-src/mcp.ts          MCP stdio server（vidpub_status / vidpub_auth / vidpub_publish）
-src/core/           类型与 zod schema、路径、日志、Patchright 浏览器、调度器
-src/adapters/       base 接口与注册表、dom 工具、mock / xhs / wechat
-docs/               计划书与平台方案评估
+src/cli.ts          CLI entry (auth / status / open / publish)
+src/mcp.ts          MCP stdio server (vidpub_status / vidpub_auth / vidpub_publish)
+src/core/           types + zod schemas, paths, logging, Patchright browser, runner, credentials
+src/adapters/       base interface + registry, shared dom helpers, mock / xhs / wechat / youtube / instagram
+docs/               plan and platform evaluations
 ```
