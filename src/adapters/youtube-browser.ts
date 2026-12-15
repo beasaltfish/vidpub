@@ -155,8 +155,8 @@ async function advanceToVisibility(page: Page): Promise<void> {
 /* Adapter                                                             */
 /* ------------------------------------------------------------------ */
 
-export const youtubeAdapter: PlatformAdapter = {
-  name: "youtube",
+export const youtubeBrowserAdapter: PlatformAdapter = {
+  name: "youtube-browser",
   entryUrl: STUDIO_URL,
 
   async checkAuth(ctx: AdapterContext): Promise<boolean> {
@@ -183,7 +183,7 @@ export const youtubeAdapter: PlatformAdapter = {
   async publish(ctx: AdapterContext, payload: NormalizedPayload): Promise<Omit<PublishResult, "durationMs">> {
     const page = ctx.page;
     if (payload.mode === "draft") {
-      throw new Error("YouTube 没有草稿概念。请用 --mode review（人工确认后发布）或 --mode publish。");
+      throw new Error("YouTube Studio 浏览器版没有草稿概念。请用 --mode review（人工确认后发布）或 --mode publish。");
     }
     if (payload.coverPath) logger.warn("YouTube 由平台自动生成封面，忽略 --cover");
 
@@ -196,7 +196,7 @@ export const youtubeAdapter: PlatformAdapter = {
 
     if (payload.mode === "review") {
       logger.info("review 模式：请在窗口里确认后点「发布」");
-      return { platform: "youtube", account: ctx.account, status: "ready_for_review" };
+      return { platform: "youtube-browser", account: ctx.account, status: "ready_for_review" };
     }
 
     const publish = await mustFind(page, SELECTORS.publishButton, "发布按钮", 20_000);
@@ -206,7 +206,7 @@ export const youtubeAdapter: PlatformAdapter = {
     while (Date.now() < deadline) {
       await assertNoCaptcha(page);
       if (await anyVisible(page, SELECTORS.publishSuccess, 800)) {
-        return { platform: "youtube", account: ctx.account, status: "published", url: page.url() };
+        return { platform: "youtube-browser", account: ctx.account, status: "published", url: page.url() };
       }
       await page.waitForTimeout(1_500);
     }

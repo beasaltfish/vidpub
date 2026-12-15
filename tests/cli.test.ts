@@ -110,6 +110,14 @@ describe("Phase 1 acceptance", () => {
     expect(data.results[0]?.error).toContain("/nope.mp4");
   });
 
+  test("youtube uses the API adapter: logged out, no browser, fast", () => {
+    const { code, json } = runCli(["status", "youtube"]);
+    expect(code).toBe(1);
+    expect((json.data as StatusData).authed).toBe(false);
+    // Browserless adapters finish in milliseconds, not seconds.
+    expect((json.data as StatusData).durationMs).toBeLessThan(2_000);
+  });
+
   test("open refuses adapters that run without a browser", () => {
     const { code, json } = runCli(["open", "mock"]);
     expect(code).toBe(1);

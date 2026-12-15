@@ -7,6 +7,7 @@ import { registerAdapter } from "./base.ts";
 import { mockAdapter } from "./mock.ts";
 import { instagramAdapter } from "./instagram.ts";
 import { wechatAdapter } from "./wechat.ts";
+import { youtubeBrowserAdapter } from "./youtube-browser.ts";
 import { youtubeAdapter } from "./youtube.ts";
 import { xhsAdapter } from "./xhs.ts";
 
@@ -14,6 +15,7 @@ registerAdapter(mockAdapter);
 registerAdapter(xhsAdapter);
 registerAdapter(wechatAdapter);
 registerAdapter(youtubeAdapter);
+registerAdapter(youtubeBrowserAdapter);
 registerAdapter(instagramAdapter);
 
 export * from "./base.ts";

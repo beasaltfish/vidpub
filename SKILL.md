@@ -128,15 +128,22 @@ vidpub publish -p xhs --video ./demo.mp4 --title "标题" \
 
 ## 状态处理策略（Agent 必读）
 
-- `needs_auth` → Cookie 过期或从未登录。调用 `vidpub auth <platform>`，请人类扫码，再重试。
+- `needs_auth` → Cookie 过期或从未登录。调用 `vidpub auth <platform>`，请人类扫码（YouTube 是浏览器 OAuth 授权），再重试。API 适配器（`youtube`）没有浏览器，所以它的 `needs_auth` 不带 `screenshotPath`。
 - `needs_captcha` → 平台弹了滑块/短信验证。**不要重试刷接口**（会加重风控）。把 `screenshotPath` 给用户，让其在该账号的 `review` 模式或手动登录里完成验证，然后重试一次。
 - `failed` → 看 `error`，并把 `screenshotPath` 附给用户；选择器失效/超时通常需要改 `SELECTORS` 或重试。
 - `ready_for_review` → 表单已填好，人工点“发布”。CLI 保持浏览器打开；MCP 模式下不要用 `review`（会阻塞到用户操作结束），改用 `draft` 后让用户自己检查草稿箱。
 - `draft_saved` → 草稿在 vidpub 的浏览器 Profile 内（非账号云端）。让用户执行 `vidpub open <platform>`，在窗口里「发布笔记 ▾ → 草稿箱」确认文案/封面，再用 `--mode publish` 发布或在窗口内手动点发布。
 
-## 平台差异（当前实现：mock、xhs）
+## 平台差异（当前实现：mock、xhs、wechat、youtube、youtube-browser、instagram）
 
 - `mock`：本地假平台，用于自测全链路（`examples/job.mock.json`），不联网。
+- `youtube`（Data API v3，**无浏览器**）：
+  - 首次：设置 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`（或写 `~/.vidpub/credentials.json`），再 `vidpub auth youtube` 走 OAuth 环回授权，refresh token 自动落盘（0600）
+  - 无草稿：`draft` = 上传为**私享** + 返回 Studio 编辑链接；`review` = 私享 + 人工去 Studio 改可见性；`publish` = 公开 + `https://youtu.be/<id>`
+  - 配额每次上传 1600 units，默认 10,000/天（约 6 条）；未审核 OAuth 应用只能传私享
+  - 配置步骤与常见坑见 `docs/youtube-api-setup.md`
+- `youtube-browser`：YouTube Studio 网页版兜底（扫码登录、选择器未校准），仅在没有 API 凭据时用
+- `instagram`：网页版上传实验实现（登录后需校准）；推荐改走 Instagram API（无需 FB 主页）
 - `wechat`（微信视频号）：
   - 发布页 `https://channels.weixin.qq.com/platform/post/create`；未登录会跳 `login.html`，`status`/`publish` 都能正确判成 `needs_auth`
   - 短标题上限 16 字（超出截断告警）；描述 = 标题 + `--desc`；话题按视频号习惯写成 `#话题#`
@@ -174,7 +181,7 @@ vidpub publish -p xhs --video ./demo.mp4 --title "标题" \
 ## 自测
 
 ```bash
-bun test                                   # 9 个用例，mock 全链路
+bun test                                   # 20 个用例，mock 全链路
 VIDPUB_BROWSER_SMOKE=1 bun test            # 额外验证真实 Chrome + Profile 锁
 ./node_modules/.bin/tsc --noEmit           # 类型检查
 bun run scripts/review-hold.check.ts       # review 模式保持窗口 / draft 自动关闭
